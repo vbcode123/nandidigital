@@ -1,7 +1,7 @@
 {% extends "desk/base_desk.html" %}
 {% load static %}
 
-{% block title %}My Work List - Dispatched News Stories - Prameya Digital{% endblock %}
+{% block title %}My Work List - Dispatched News Stories - Nandi Live{% endblock %}
 {% block page_title %}My Work List — Dispatched &amp; Assigned Stories{% endblock %}
 
 {% block extra_head %}
@@ -771,7 +771,7 @@
                     <td>
                         {% if item.has_edited_video %}
                             <div class="media-thumb-box" onclick="previewMedia('{{ item.edited_video.url }}', '{{ item.headline|escapejs }} [Final Broadcast Video]')" title="Click to preview Final Broadcast Video" style="border: 2px solid #6366f1;">
-                                <img src="{% static 'images/prameya.png' %}" alt="Thumb" class="media-thumb-img" style="object-fit: contain; padding: 4px; background: #06181b;">
+                                <img src="{% static 'images/nandi.png' %}" alt="Thumb" class="media-thumb-img" style="object-fit: contain; padding: 4px; background: #06181b;">
                                 <div class="media-play-icon" style="background: #4f46e5;">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
@@ -780,7 +780,7 @@
                             </div>
                         {% elif item.media_file %}
                             <div class="media-thumb-box" onclick="previewMedia('{{ item.media_file.url }}', '{{ item.headline|escapejs }}')" title="Click to preview video">
-                                <img src="{% static 'images/prameya.png' %}" alt="Thumb" class="media-thumb-img" style="object-fit: contain; padding: 4px; background: #06181b;">
+                                <img src="{% static 'images/nandi.png' %}" alt="Thumb" class="media-thumb-img" style="object-fit: contain; padding: 4px; background: #06181b;">
                                 <div class="media-play-icon">
                                     <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
                                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
@@ -789,7 +789,7 @@
                             </div>
                         {% else %}
                             <div class="media-thumb-box" style="cursor: default;">
-                                <img src="{% static 'images/prameya.png' %}" alt="Thumb" class="media-thumb-img" style="object-fit: contain; padding: 6px;">
+                                <img src="{% static 'images/nandi.png' %}" alt="Thumb" class="media-thumb-img" style="object-fit: contain; padding: 6px;">
                             </div>
                         {% endif %}
                     </td>

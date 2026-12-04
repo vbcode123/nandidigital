@@ -1,9 +1,9 @@
 from django.contrib import admin
 from .models import Reporter, Desk, SocialMedia, GraphicDesigner, InputUser, VoiceOverUser, CopyEditor, VisualEditor, News, NewsMedia
 
-admin.site.site_header = "Prameya Digital Administration"
-admin.site.site_title = "Prameya Digital Portal"
-admin.site.index_title = "Welcome to Prameya Digital Newsroom"
+admin.site.site_header = "Nandi Live Administration"
+admin.site.site_title = "Nandi Live Portal"
+admin.site.index_title = "Welcome to Nandi Live Newsroom"
 
 
 class NewsMediaInline(admin.TabularInline):

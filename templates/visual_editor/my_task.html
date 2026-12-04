@@ -1,7 +1,7 @@
 {% extends "visual_editor/base_visual_editor.html" %}
 {% load static %}
 
-{% block title %}My Tasks - Visual Editor - Prameya Digital{% endblock %}
+{% block title %}My Tasks - Visual Editor - Nandi Live{% endblock %}
 {% block page_title %}My Assigned Tasks — Video &amp; Visual Packaging{% endblock %}
 
 {% block extra_head %}
@@ -833,14 +833,14 @@
         <!-- Media Thumb -->
         <div class="task-media-thumb" onclick="openStoryModal('storyModal-{{ task.pk }}')" title="Click to view story details">
             {% if task.media_file %}
-                <img src="{% static 'images/prameya.png' %}" alt="Footage Thumb">
+                <img src="{% static 'images/nandi.png' %}" alt="Footage Thumb">
                 <div class="task-play-overlay">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
                 </div>
             {% else %}
-                <img src="{% static 'images/prameya.png' %}" alt="Prameya Digital">
+                <img src="{% static 'images/nandi.png' %}" alt="Nandi Live">
             {% endif %}
         </div>
 

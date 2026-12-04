@@ -4,8 +4,8 @@ from django.contrib.auth.models import User
 
 def generate_next_reporter_id():
     """
-    Generates the next unique Reporter ID in the format PD_<number>,
-    starting at PD_1001 or incrementing from the highest existing PD_ or NL_ number.
+    Generates the next unique Reporter ID in the format NL_<number>,
+    starting at NL_1001 or incrementing from the highest existing NL_ or PD_ number.
     """
     reporters = Reporter.objects.filter(
         models.Q(reporter_id__startswith='PD_') | models.Q(reporter_id__startswith='NL_')
@@ -18,7 +18,7 @@ def generate_next_reporter_id():
                 val = int(suffix)
                 if val > max_num:
                     max_num = val
-    return f"PD_{max_num + 1}"
+    return f"NL_{max_num + 1}"
 
 
 _ACTIVE_PRESENCE_CACHE = {

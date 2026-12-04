@@ -1,5 +1,5 @@
 """
-Real-time RTMP Streaming Relay Engine for Prameya Digital Newsroom.
+Real-time RTMP Streaming Relay Engine for Nandi Live Newsroom.
 Receives incoming live video chunks from Reporter's mobile browser (WebM / MediaRecorder)
 and transcodes / relays them via FFmpeg to YouTube Live & Facebook Live RTMP endpoints.
 """
@@ -178,7 +178,7 @@ class RelaySession:
 def generate_broadcast_overlay(output_path, headline="Live Coverage", district="", reporter_name="", logo_path=None, reporter_photo_path=None):
     """
     Generates a 1280x720 transparent RGBA broadcast plate containing:
-      - Top-right: Prameya Digital logo (scaled, crisp)
+      - Top-right: Nandi Live logo (scaled, crisp)
       - Top-left: Crimson red LIVE pill badge
       - Bottom-left: Reporter circular avatar photo + Name & District identification chip
       - Bottom: Sleek dark lower-third strap with red BREAKING tag & headline text.
@@ -192,9 +192,7 @@ def generate_broadcast_overlay(output_path, headline="Live Coverage", district="
         # 1. Top-Right: Logo
         if not logo_path or not os.path.exists(logo_path):
             base_dir = Path(__file__).resolve().parent
-            logo_path = os.path.join(base_dir, 'static', 'images', 'liveimage.png')
-            if not os.path.exists(logo_path):
-                logo_path = os.path.join(base_dir, 'static', 'images', 'prameya.png')
+            logo_path = os.path.join(base_dir, 'static', 'images', 'nandi.png')
 
         if os.path.exists(logo_path):
             try:
@@ -208,7 +206,7 @@ def generate_broadcast_overlay(output_path, headline="Live Coverage", district="
                 mask_draw = ImageDraw.Draw(mask)
                 mask_draw.rounded_rectangle([0, 0, logo.width - 1, logo.height - 1], radius=8, fill=255)
 
-                draw.rounded_rectangle([lx - 6, ly - 4, lx + logo.width + 6, ly + logo.height + 4], radius=10, fill=(255, 255, 255, 255), outline=(220, 38, 38, 240), width=2)
+                draw.rounded_rectangle([lx - 6, ly - 4, lx + logo.width + 6, ly + logo.height + 4], radius=10, fill=(11, 15, 25, 235), outline=(220, 38, 38, 240), width=2)
                 overlay.paste(logo, (lx, ly), mask=mask)
             except Exception as e:
                 logger.warning(f"Failed to paste logo on overlay: {e}")
@@ -330,7 +328,7 @@ def generate_broadcast_overlay(output_path, headline="Live Coverage", district="
 class RecordedRelaySession:
     """
     Broadcasts a pre-recorded video file (MP4/WebM) to RTMP live destinations (YouTube/Facebook)
-    in real time (-re), with optional TV news overlay (Prameya logo, LIVE badge, Breaking strap, reporter photo).
+    in real time (-re), with optional TV news overlay (Nandi Live logo, LIVE badge, Breaking strap, reporter photo).
     """
     def __init__(self, session_id, video_path, target_urls, overlay_graphics=True, headline='', district='', reporter_name='', reporter_photo_path=None):
         self.session_id = str(session_id)
