@@ -904,7 +904,7 @@
             <div class="video-container" id="videoContainer">
                 <video id="cameraPreview" autoplay playsinline muted></video>
                 <video id="uploadedVideoPreview" controls playsinline loop style="display: none; width: 100%; height: 100%; object-fit: contain; background: #000;"></video>
-                <canvas id="broadcastCanvas" width="1280" height="720" style="position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; z-index: -1;"></canvas>
+                <canvas id="broadcastCanvas" width="1280" height="720" style="position: fixed; left: -9999px; top: 0; width: 1280px; height: 720px; pointer-events: none;"></canvas>
 
                 <!-- Pre-Recorded Video Upload Placeholder in Viewport -->
                 <div id="uploadPlaceholder" class="camera-placeholder" style="display: none; z-index: 5;">
@@ -1581,19 +1581,33 @@
     }
 
     let canvasHeartbeatTimer = null;
+    let lastCanvasDrawTs = 0;
 
     function startCanvasCompositor() {
-        if (!canvasHeartbeatTimer) {
-            canvasHeartbeatTimer = setInterval(drawCanvasComposite, 33); // 30 FPS steady heartbeat
-        }
         if (!canvasAnimId) {
+            lastCanvasDrawTs = 0;
             canvasAnimId = requestAnimationFrame(renderLoop);
+        }
+        // Fallback heartbeat ONLY when tab is backgrounded so requestAnimationFrame throttling doesn't freeze stream
+        if (!canvasHeartbeatTimer) {
+            canvasHeartbeatTimer = setInterval(() => {
+                if (document.hidden && (sessionStatus === 'live' || mediaStream)) {
+                    const now = performance.now();
+                    if (now - lastCanvasDrawTs >= 32) {
+                        lastCanvasDrawTs = now;
+                        try { drawCanvasComposite(); } catch (e) {}
+                    }
+                }
+            }, 33);
         }
     }
 
-    function renderLoop() {
+    function renderLoop(ts) {
         try {
-            drawCanvasComposite();
+            if (!lastCanvasDrawTs || (ts - lastCanvasDrawTs) >= 30) {
+                lastCanvasDrawTs = ts;
+                drawCanvasComposite();
+            }
         } catch (loopErr) {
             console.error('renderLoop draw error:', loopErr);
         } finally {
@@ -2366,30 +2380,55 @@
     let isUploadingLiveChunk = false;
     const liveChunkQueue = [];
 
+    function captureCanvasPreviewAsync() {
+        return new Promise((resolve) => {
+            if (!broadcastCanvas || typeof broadcastCanvas.toBlob !== 'function') {
+                resolve('');
+                return;
+            }
+            try {
+                broadcastCanvas.toBlob((blob) => {
+                    if (!blob) { resolve(''); return; }
+                    const reader = new FileReader();
+                    reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+                    reader.onerror = () => resolve('');
+                    reader.readAsDataURL(blob);
+                }, 'image/jpeg', 0.55);
+            } catch (e) {
+                resolve('');
+            }
+        });
+    }
+
     async function processLiveChunkQueue() {
         if (isUploadingLiveChunk || !liveChunkQueue.length || !activeSessionId || sessionStatus !== 'live') return;
         isUploadingLiveChunk = true;
         const item = liveChunkQueue.shift();
 
+        // Capture non-blocking preview snapshot every 2nd chunk for Desk Program Monitor
+        let previewFrame = '';
+        if (broadcastCanvas && (item.index % 2 === 0)) {
+            previewFrame = await captureCanvasPreviewAsync();
+        }
+
         const chunkFormData = new FormData();
         chunkFormData.append('session_id', activeSessionId);
         chunkFormData.append('chunk_index', item.index);
         chunkFormData.append('video_chunk', item.blob, `chunk_${item.index}.webm`);
-
-        // Capture live preview frame snapshot from canvas for Desk Program Monitor
-        if (broadcastCanvas) {
-            try {
-                const previewFrame = broadcastCanvas.toDataURL('image/jpeg', 0.6);
-                chunkFormData.append('preview_frame', previewFrame);
-            } catch (e) {}
+        if (previewFrame) {
+            chunkFormData.append('preview_frame', previewFrame);
         }
 
+        let shouldRetry = false;
         try {
             const res = await fetch('/api/live/stream-chunk/', {
                 method: 'POST',
                 headers: { 'X-CSRFToken': csrftoken },
                 body: chunkFormData
             });
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
             const data = await res.json();
             const countBadge = document.getElementById('relayPacketCountBadge');
             const statusText = document.getElementById('relayStatusText');
@@ -2410,11 +2449,21 @@
                 if (healthDot) healthDot.style.background = '#f59e0b';
             }
         } catch (err) {
-            console.warn('Real-time chunk push error:', err);
+            console.warn(`Real-time chunk #${item.index} push error:`, err);
+            const retries = item.retries || 0;
+            if (retries < 3 && sessionStatus === 'live') {
+                item.retries = retries + 1;
+                liveChunkQueue.unshift(item);
+                shouldRetry = true;
+            }
         } finally {
             isUploadingLiveChunk = false;
             if (liveChunkQueue.length && sessionStatus === 'live') {
-                processLiveChunkQueue();
+                if (shouldRetry) {
+                    setTimeout(processLiveChunkQueue, 250);
+                } else {
+                    processLiveChunkQueue();
+                }
             }
         }
     }
@@ -2447,15 +2496,43 @@
             streamToRecord = mediaStream;
         }
 
-        try {
-            const options = { mimeType: 'video/webm;codecs=vp8,opus' };
-            mediaRecorder = new MediaRecorder(streamToRecord, options);
-        } catch (e) {
+        const preferredMimes = [
+            'video/webm;codecs=h264,opus',
+            'video/x-matroska;codecs=avc1,opus',
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm'
+        ];
+        const candidateMimes = (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function')
+            ? preferredMimes.filter(m => MediaRecorder.isTypeSupported(m))
+            : [];
+
+        mediaRecorder = null;
+        for (const mime of candidateMimes) {
             try {
-                mediaRecorder = new MediaRecorder(streamToRecord);
+                mediaRecorder = new MediaRecorder(streamToRecord, {
+                    mimeType: mime,
+                    videoBitsPerSecond: 2500000,
+                    audioBitsPerSecond: 128000
+                });
+                break;
             } catch (err) {
-                console.warn('MediaRecorder unsupported:', err);
-                return;
+                console.warn(`MediaRecorder init failed for ${mime}:`, err);
+            }
+        }
+        if (!mediaRecorder) {
+            try {
+                mediaRecorder = new MediaRecorder(streamToRecord, {
+                    videoBitsPerSecond: 2500000,
+                    audioBitsPerSecond: 128000
+                });
+            } catch (e) {
+                try {
+                    mediaRecorder = new MediaRecorder(streamToRecord);
+                } catch (err) {
+                    console.warn('MediaRecorder unsupported:', err);
+                    return;
+                }
             }
         }
 
@@ -2464,7 +2541,7 @@
                 recordedChunks.push(event.data);
                 // Push chunk to VPS FFmpeg relay in real-time when LIVE
                 if (sessionStatus === 'live') {
-                    liveChunkQueue.push({ index: liveChunkIndex++, blob: event.data });
+                    liveChunkQueue.push({ index: liveChunkIndex++, blob: event.data, retries: 0 });
                     processLiveChunkQueue();
                 }
             }

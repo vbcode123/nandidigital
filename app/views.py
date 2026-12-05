@@ -8709,7 +8709,17 @@ def api_live_stream_chunk(request):
         if preview_frame:
             relay_manager.update_preview(session_id, preview_frame)
 
-        success, msg = relay_manager.write_chunk(session_id, chunk_bytes, destination=session.destination)
+        try:
+            parsed_chunk_index = int(chunk_index)
+        except (TypeError, ValueError):
+            parsed_chunk_index = None
+
+        success, msg = relay_manager.write_chunk(
+            session_id,
+            chunk_bytes,
+            destination=session.destination,
+            chunk_index=parsed_chunk_index
+        )
 
         return JsonResponse({
             'success': success,

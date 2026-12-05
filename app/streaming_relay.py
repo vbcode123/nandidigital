@@ -29,6 +29,7 @@ class RelaySession:
         self.latest_preview_frame = None
         self.latest_preview_time = 0
         self.log_file = None
+        self.last_chunk_index = -1
         self.ffmpeg_path = shutil.which('ffmpeg') or 'ffmpeg'
 
     def start(self):
@@ -55,12 +56,18 @@ class RelaySession:
                     self.ffmpeg_path,
                     '-y',
                     '-loglevel', 'warning',
-                    '-f', 'webm',                   # Browser MediaRecorder container (real-time stream)
+                    '-fflags', '+genpts+discardcorrupt',
+                    '-err_detect', 'ignore_err',
+                    '-avoid_negative_ts', 'make_zero',
+                    '-analyzeduration', '2000000',
+                    '-probesize', '2000000',
+                    '-thread_queue_size', '512',
+                    '-f', 'matroska',               # Accepts WebM (VP8/VP9/H264) & Matroska streams cleanly
                     '-i', 'pipe:0',                 # Read chunks from stdin
+                    '-vf', 'fps=30,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2',
                     '-c:v', 'libx264',              # H.264 video codec required by YouTube/FB
                     '-preset', 'veryfast',          # Fast encoding for real-time
                     '-tune', 'zerolatency',         # Low latency tuning
-                    '-r', '30',                     # 30 fps
                     '-g', '60',                     # Keyframe every 2 seconds (mandatory for YouTube)
                     '-keyint_min', '30',
                     '-b:v', '2500k',                # 2.5 Mbps 720p broadcast bitrate
@@ -70,7 +77,10 @@ class RelaySession:
                     '-c:a', 'aac',                  # AAC audio
                     '-b:a', '128k',
                     '-ar', '44100',
-                    '-ac', '2'
+                    '-ac', '2',
+                    '-af', 'aresample=async=1',
+                    '-max_muxing_queue_size', '1024',
+                    '-flvflags', 'no_duration_filesize',
                 ]
 
                 if len(self.target_urls) > 1:
@@ -113,10 +123,19 @@ class RelaySession:
                 self.is_active = False
                 return False
 
-    def write_chunk(self, chunk_bytes):
+    def write_chunk(self, chunk_bytes, chunk_index=None):
         with self.lock:
+            if chunk_index is not None:
+                if chunk_index <= self.last_chunk_index:
+                    logger.debug(f"[Relay {self.session_id}] Skipping duplicate/stale chunk {chunk_index} (last={self.last_chunk_index})")
+                    return True, "Duplicate chunk skipped"
+                if self.last_chunk_index >= 0 and chunk_index > self.last_chunk_index + 1:
+                    logger.warning(f"[Relay {self.session_id}] Chunk gap detected: expected {self.last_chunk_index + 1}, got {chunk_index}")
+
             if not self.is_active or not self.process:
-                # Try starting if not started
+                # Only initialize a fresh FFmpeg process from chunk 0 (which contains WebM/MKV header)
+                if chunk_index is not None and chunk_index > 0 and self.last_chunk_index >= 0:
+                    return False, self.error_message or "Relay stopped mid-stream"
                 started = self.start()
                 if not started:
                     return False, self.error_message or "Failed to initialize relay"
@@ -142,6 +161,8 @@ class RelaySession:
                 self.process.stdin.flush()
                 self.chunks_received += 1
                 self.bytes_relayed += len(chunk_bytes)
+                if chunk_index is not None:
+                    self.last_chunk_index = chunk_index
                 return True, "Chunk relayed"
             except (BrokenPipeError, OSError) as e:
                 self.is_active = False
@@ -623,7 +644,7 @@ class StreamingRelayManager:
         started = relay.start()
         return started, relay.error_message if not started else "Recorded relay started"
 
-    def write_chunk(self, session_id, chunk_bytes, destination='youtube'):
+    def write_chunk(self, session_id, chunk_bytes, destination='youtube', chunk_index=None):
         session_id = str(session_id)
         relay = self.sessions.get(session_id)
         if not relay:
@@ -633,7 +654,7 @@ class StreamingRelayManager:
             relay = RelaySession(session_id, target_urls)
             self.sessions[session_id] = relay
 
-        return relay.write_chunk(chunk_bytes)
+        return relay.write_chunk(chunk_bytes, chunk_index=chunk_index)
 
     def stop_session(self, session_id):
         session_id = str(session_id)
