@@ -296,6 +296,21 @@
     display: block;
 }
 
+.overlay-watermark {
+    position: absolute;
+    left: 25%;
+    top: 46%;
+    transform: translate(-50%, -50%);
+    font-size: clamp(16px, 2.4vw, 26px);
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    color: rgba(226, 232, 240, 0.40);
+    text-shadow: 0 1px 4px rgba(15, 23, 42, 0.45);
+    pointer-events: none;
+    user-select: none;
+    white-space: nowrap;
+}
+
 .overlay-strap-wrap {
     display: flex;
     flex-direction: column;
@@ -921,6 +936,7 @@
 
                 <!-- On-Screen TV Graphics Overlay (Visible when Live) -->
                 <div id="tvGraphicsOverlay" class="tv-overlay" style="display: none;">
+                    <div class="overlay-watermark">NANDI LIVE</div>
                     <!-- Top Channel Bug -->
                     <div class="overlay-header">
                         <div class="live-tag">
@@ -1375,6 +1391,19 @@
         // 2. Render TV Graphics Overlay when ON-AIR or Previewing
         if (sessionStatus === 'live' || sessionStatus === 'approved') {
             const now = Date.now();
+
+            // 0. Subtle Center-Left "NANDI LIVE" Watermark
+            canvasCtx.save();
+            canvasCtx.font = '800 34px "Inter", -apple-system, sans-serif';
+            canvasCtx.textAlign = 'center';
+            canvasCtx.textBaseline = 'middle';
+            canvasCtx.shadowColor = 'rgba(15, 23, 42, 0.35)';
+            canvasCtx.shadowBlur = 4;
+            canvasCtx.shadowOffsetX = 1;
+            canvasCtx.shadowOffsetY = 1;
+            canvasCtx.fillStyle = 'rgba(226, 232, 240, 0.38)';
+            canvasCtx.fillText('NANDI LIVE', 320, 330);
+            canvasCtx.restore();
 
             // A. Top-Left: LIVE Bug (Red pill with blinking white dot)
             const liveX = 35;

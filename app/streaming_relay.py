@@ -210,6 +210,35 @@ def generate_broadcast_overlay(output_path, headline="Live Coverage", district="
         overlay = Image.new('RGBA', (1280, 720), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
 
+        # 0. Subtle Center-Left Broadcast Watermark ("NANDI LIVE")
+        watermark_font = None
+        for p in [
+            'C:/Windows/Fonts/arialbd.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/freefont/FreeSansBold.ttf',
+            'C:/Windows/Fonts/Nirmala.ttc',
+        ]:
+            if os.path.exists(p):
+                try:
+                    watermark_font = ImageFont.truetype(p, 34)
+                    break
+                except Exception:
+                    pass
+        if not watermark_font:
+            watermark_font = font_bold
+
+        wm_text = "NANDI LIVE"
+        try:
+            bbox = draw.textbbox((0, 0), wm_text, font=watermark_font)
+            wm_w = bbox[2] - bbox[0]
+            wm_h = bbox[3] - bbox[1]
+        except Exception:
+            wm_w, wm_h = len(wm_text) * 18, 34
+        wm_x = 320 - (wm_w // 2)
+        wm_y = 330 - (wm_h // 2)
+        draw.text((wm_x + 1, wm_y + 1), wm_text, fill=(15, 23, 42, 75), font=watermark_font)
+        draw.text((wm_x, wm_y), wm_text, fill=(226, 232, 240, 96), font=watermark_font)
+
         # 1. Top-Right: Logo
         if not logo_path or not os.path.exists(logo_path):
             base_dir = Path(__file__).resolve().parent
